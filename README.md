@@ -115,18 +115,6 @@ Comprehensive documentation is available in the `docs/` directory:
 - [GitHub App setup](docs/github-app.md) · [Publication](docs/publication.md) · [Realtime](docs/realtime.md)
 - [Operations](docs/operations.md) · [Testing](docs/test-plan.md) · [Demo and screenshots](docs/demo.md) · [Development history](docs/development-history.md)
 
-## Portfolio copy
-
-**AgentDock — Secure AI coding-agent infrastructure with isolated execution and human-approved GitHub publication.**
-
-AgentDock solves the trust gap between “ask an AI to change a repository” and “merge the resulting code.” It combines a FastAPI control plane, PostgreSQL-authoritative workflow state, Redis delivery and realtime recovery, a bounded agent loop, and ephemeral Docker sandboxes. Every change becomes an immutable, integrity-checked artifact; an owner must review and approve it before a trusted worker publishes one branch, one commit, and one pull request.
-
-## GitHub presentation recommendations
-
-- **Suggested repository description:** Secure AI coding-agent platform with sandboxed execution, immutable diff review, and human-approved GitHub publication.
-- **Suggested topics:** `ai-agents`, `coding-agent`, `developer-tools`, `fastapi`, `nextjs`, `postgresql`, `redis`, `docker`, `github-app`, `agentic-ai`.
-- **Homepage:** no deployed demo URL is claimed; use the repository until a real hosted environment exists.
-
 ## License
 
 Proprietary / TBD.
