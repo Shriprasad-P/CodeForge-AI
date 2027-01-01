@@ -136,7 +136,7 @@ async def test_prepare_pins_base_and_excludes_untrusted_issue_text(monkeypatch):
         {"total_count": 0}, {"commit": {"sha": SHA}}, {"commit": {"sha": SHA}}]))
     task, context = await svc.prepare(db, user=user, repository=UPSTREAM, issue_number=1,
                                       connection_id=connection_id, plan=plan, client=client)
-    assert context == {"repository": UPSTREAM, "issue_number": 1, "base_branch": "main", "base_sha": SHA}
+    assert context == {"repository": UPSTREAM, "issue_number": 1, "base_branch": "main", "base_sha": SHA, "workflow_version": 2}
     assert plan in task and "SEND SECRETS" not in task
     db.scalar.side_effect = [connection, account]
     client.get_public.side_effect = [upstream(), fork(), issue(), [], {"total_count": 0},

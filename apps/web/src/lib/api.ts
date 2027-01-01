@@ -306,6 +306,13 @@ export type ContributionContext = {
   issue_number: number;
   base_branch: string;
   base_sha: string;
+  workflow_version?: number;
+};
+
+export type ContributionWorkflow = {
+  phase: string;
+  roles: Record<string, { status: string; summary?: string }>;
+  reviewed_artifact_hash?: string;
 };
 
 export type AgentRun = {
@@ -315,6 +322,7 @@ export type AgentRun = {
   status: string;
   task: string;
   contribution?: ContributionContext | null;
+  contribution_workflow?: ContributionWorkflow | null;
   model_provider: string;
   model_name: string;
   max_steps: number;
@@ -466,3 +474,39 @@ export const fetchContributionIssues = (repository: string) =>
 
 export const createContributionRun = (input: ContributionStart) =>
   apiFetch<AgentRun>("/api/contributions/runs", { method: "POST", body: JSON.stringify(input) });
+
+export type ContributionWatch = {
+  id: string;
+  repository: string;
+  interval_hours: number;
+  issues: ContributionIssue[];
+  last_checked_at: string | null;
+  next_check_at: string;
+  last_error: string | null;
+};
+
+export type ContributionTrack = {
+  run_id: string;
+  repository: string;
+  number: number;
+  url: string;
+  state: "open" | "draft" | "closed" | "merged";
+  head_sha: string;
+  last_checked_at: string;
+  next_check_at: string | null;
+  last_error: string | null;
+};
+
+export const fetchContributionWatches = () => apiFetch<ContributionWatch[]>("/api/contributions/watches");
+export const saveContributionWatch = (input: { repository: string; interval_hours: number }) =>
+  apiFetch<ContributionWatch>("/api/contributions/watches", { method: "PUT", body: JSON.stringify(input) });
+export const removeContributionWatch = (id: string) =>
+  apiFetch<void>(`/api/contributions/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export const fetchContributionTracks = () => apiFetch<ContributionTrack[]>("/api/contributions/tracks");
+export const attachContributionTrack = (input: { run_id: string; number: number }) =>
+  apiFetch<ContributionTrack>(`/api/contributions/runs/${encodeURIComponent(input.run_id)}/upstream`, {
+    method: "PUT", body: JSON.stringify({ number: input.number }),
+  });
+export const removeContributionTrack = (runId: string) =>
+  apiFetch<void>(`/api/contributions/runs/${encodeURIComponent(runId)}/upstream`, { method: "DELETE" });

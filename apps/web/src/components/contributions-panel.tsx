@@ -10,6 +10,8 @@ import {
 } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { StatusPill } from "@/components/status-pill";
+import { WatchControls, UpstreamTracker, useContributionTracks } from "./contribution-monitor";
+import { ContributionWorkflow } from "./contribution-workflow";
 
 const field = "w-full rounded-md border border-border bg-background px-3 py-2.5 text-sm text-foreground";
 const primary = "rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-background hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-50";
@@ -48,6 +50,7 @@ export function ContributionsPanel() {
     queryKey: ["agent-runs"], queryFn: fetchAgentRuns, enabled: !!me.data, retry: false,
     refetchInterval: (q) => q.state.data?.some((r) => r.contribution && ["queued", "planning", "running", "validating", "publishing"].includes(r.status)) ? 4000 : false,
   });
+  const tracks = useContributionTracks(Boolean(me.data));
   const start = useMutation({
     mutationFn: createContributionRun,
     onSuccess: (run) => {
@@ -128,9 +131,11 @@ export function ContributionsPanel() {
               <p className="mt-2 text-xs text-muted">{item.comments} comments · label fit {item.score}/100</p>
             </li>)}
           </ul> : null}
+          {target && <WatchControls key={repository} repository={repository} agentAllowed={target.agent_allowed} disabled={start.isPending} choose={choose} />}
         </section>
         <section className="rounded-xl border border-border bg-surface/70 p-5">
           <h2 className="text-xl font-semibold">Prepare a contribution</h2>
+          {target?.agent_allowed && <p className="mt-2 text-xs text-muted">Parallel research and test planning → implementation → sandbox validation → independent test and code reviews → your approval.</p>}
           {!target?.agent_allowed ? <p className="mt-3 text-sm text-muted">Use discovery to find an issue and contribute manually. Coding-agent runs are not enabled for this repository.</p> :
             <form onSubmit={submit} className="mt-4 space-y-4">
               {issue ? <div className="rounded-md border border-accent/40 bg-accent/8 p-3 text-sm"><a href={issue.url} target="_blank" rel="noreferrer" className="font-semibold hover:underline">#{issue.number} {issue.title}</a><button type="button" disabled={start.isPending} className="ml-2 text-accent-soft underline" onClick={() => { setIssue(null); resetPreparation(); }}>Change</button></div> :
@@ -157,6 +162,13 @@ export function ContributionsPanel() {
       </div>
       <section className="rounded-xl border border-border bg-surface/70 p-5">
         <div className="flex flex-wrap justify-between gap-3"><div><h2 className="text-xl font-semibold">Recent contribution runs</h2><p className="mt-1 text-sm text-muted">Review the patch and validation in Coding agent. Fork PRs are not upstream merges.</p></div><button type="button" onClick={() => void runs.refetch()} className={secondary} disabled={runs.isFetching}>Refresh</button></div>
+        {tracks.data && tracks.data.length > 0 && <div className="mt-4 flex flex-wrap gap-5 rounded-lg border border-border p-3 text-sm">
+          <span><b className="text-ok">{tracks.data.filter((t) => t.state === "merged").length}</b> verified merged</span>
+          <span><b>{tracks.data.filter((t) => t.state === "open" || t.state === "draft").length}</b> open or draft</span>
+          <span><b>{tracks.data.filter((t) => t.state === "closed").length}</b> closed</span>
+          <span className="text-xs text-muted">Recent tracked upstream PRs (up to 100)</span>
+        </div>}
+        {tracks.isError && <p role="alert" className="mt-2 text-xs text-bad">{message(tracks.error)}</p>}
         {runs.isError ? <p role="alert" className="mt-3 text-sm text-bad">{message(runs.error)}</p> : null}
         {!runs.isLoading && !runs.isError && !contributionRuns.length ? <p className="mt-4 text-sm text-muted">No contribution runs yet.</p> : null}
         <ul className="mt-4 divide-y divide-border">{contributionRuns.map((run) => {
@@ -173,6 +185,8 @@ export function ContributionsPanel() {
               {run.github_pr_url ? <a href={run.github_pr_url} target="_blank" rel="noreferrer" className={secondary}>Fork PR ↗</a> : null}
               {run.status === "succeeded" && run.branch_name && run.github_pr_url ? <a href={compareUrl} target="_blank" rel="noreferrer" className={secondary}>Compare across forks ↗</a> : null}
             </div>
+            {run.contribution_workflow && <div className="w-full"><ContributionWorkflow run={run} /></div>}
+            {!tracks.isError && <UpstreamTracker run={run} track={tracks.data?.find((t) => t.run_id === run.id)} />}
           </li>;
         })}</ul>
       </section>

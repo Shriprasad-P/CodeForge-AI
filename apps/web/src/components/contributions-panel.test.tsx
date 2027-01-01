@@ -24,6 +24,7 @@ function setup() {
     if (url.includes("/api/contributions/issues?")) return Response.json([issue]);
     if (url.endsWith("/api/github/connections")) return Response.json([{ id: "fork", full_name: "me/fork", private: false, is_active: true }]);
     if (url.endsWith("/api/agent-runs")) return Response.json([]);
+    if (url.endsWith("/api/contributions/watches") || url.endsWith("/api/contributions/tracks")) return Response.json([]);
     if (url.endsWith("/api/contributions/runs") && init?.method === "POST") return Response.json({ id: "new-run" });
     return new Response("not found", { status: 404 });
   });
@@ -57,6 +58,22 @@ describe("ContributionsPanel", () => {
       repository, issue_number: 42, repository_connection_id: "fork", policy_reviewed: true,
       maintainer_agreed: true, duplicates_checked: true, reproduction_verified: true,
     });
+  });
+
+  it("enables a schedule without queueing a contribution", async () => {
+    const fetchMock = setup();
+    const user = userEvent.setup();
+    const enable = await screen.findByRole("button", { name: "Enable discovery schedule" });
+    await waitFor(() => expect(enable).toBeEnabled());
+    await user.selectOptions(screen.getByLabelText("Scan interval"), "6");
+    await user.click(enable);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith("/api/contributions/watches") && init?.method === "PUT"
+    )).toBe(true));
+    const request = fetchMock.mock.calls.find(([url, init]) =>
+      String(url).endsWith("/api/contributions/watches") && init?.method === "PUT");
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ repository, interval_hours: 6 });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/api/contributions/runs"))).toBe(false);
   });
 
   it("does not offer agent writes for Transformers", async () => {

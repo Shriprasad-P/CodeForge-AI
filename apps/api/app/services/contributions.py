@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.models.github import GitHubAccount, GitHubInstallation, RepositoryConnection
 from app.models.user import User
+from app.services.contribution_workflow import WORKFLOW_VERSION
 from app.services.github_client import GitHubAPIError, GitHubClient, raise_http_for_github
 
 TARGETS = {
@@ -188,4 +189,5 @@ async def prepare(
         f"Contributor-reviewed plan and evidence:\n{plan}"
     )
     return task, {"repository": repository, "issue_number": issue_number,
-                  "base_branch": connection.default_branch, "base_sha": sha}
+                  "base_branch": connection.default_branch, "base_sha": sha,
+                  "workflow_version": WORKFLOW_VERSION}

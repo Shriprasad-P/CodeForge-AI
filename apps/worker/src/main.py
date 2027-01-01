@@ -37,6 +37,7 @@ from src.delivery import (
 )
 from src.processor import reconcile_stale_jobs
 from src.runtime import shutdown_blocking_executor
+from src.contribution_monitor import monitor_loop
 
 configure_logging()
 logger = get_logger(__name__)
@@ -129,6 +130,7 @@ async def worker_loop() -> None:
             logger.info("worker.legacy_notification_ignored", kind=kind, aggregate_id=str(aggregate_id))
 
     heartbeat_task = asyncio.create_task(heartbeat())
+    contribution_monitor_task = asyncio.create_task(monitor_loop())
     try:
         while True:
             now = asyncio.get_running_loop().time()
@@ -160,7 +162,8 @@ async def worker_loop() -> None:
             task.add_done_callback(tasks.discard)
     finally:
         heartbeat_task.cancel()
-        await asyncio.gather(heartbeat_task, return_exceptions=True)
+        contribution_monitor_task.cancel()
+        await asyncio.gather(heartbeat_task, contribution_monitor_task, return_exceptions=True)
         try:
             await get_redis().delete(heartbeat_key)
         except Exception:

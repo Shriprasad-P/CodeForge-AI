@@ -30,6 +30,7 @@ def _run_response(run: AgentRun) -> AgentRunResponse:
         status=run.status.value,
         task=run.task,
         contribution=run.contribution,
+        contribution_workflow=run.contribution_workflow,
         model_provider=run.model_provider,
         model_name=run.model_name,
         max_steps=run.max_steps,

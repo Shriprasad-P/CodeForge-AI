@@ -24,6 +24,7 @@ from app.models.agent_run import (
 from app.models.agent_session import AgentSession
 from app.models.github import GitHubInstallation, RepositoryConnection
 from app.models.user import User
+from app.services.contribution_workflow import new_workflow, requires_team, review_gate_ok
 from app.services.outbox import AGENT_RUN_REQUESTED, PUBLICATION_REQUESTED, add_outbox_event
 
 logger = get_logger(__name__)
@@ -127,6 +128,7 @@ async def create_agent_run(
         status=AgentRunStatus.queued,
         task=task,
         contribution=contribution,
+        contribution_workflow=new_workflow() if requires_team(contribution) else None,
         model_provider=settings.llm_provider,
         model_name=settings.llm_model,
         max_steps=settings.agent_max_steps,
@@ -266,6 +268,8 @@ async def approve_agent_run(
         or not hmac.compare_digest(run.validation_artifact_hash, persisted_hash)
     ):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Artifact validation is missing or stale")
+    if not review_gate_ok(run.contribution, run.contribution_workflow, persisted_hash):
+        raise HTTPException(status_code=409, detail="Independent contribution reviews are missing or stale")
     connection = await db.scalar(
         select(RepositoryConnection).where(
             RepositoryConnection.id == run.repository_connection_id,
