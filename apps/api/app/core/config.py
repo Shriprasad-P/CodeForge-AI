@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     worker_readiness_required: bool = False
     worker_heartbeat_ttl_seconds: int = 30
     worker_heartbeat_interval_seconds: int = 10
-    expected_alembic_revision: str = "0010_normalize_unique_indexes"
+    expected_alembic_revision: str = "0012_contribution_team"
 
     # Auth (Phase 2) — SESSION_SECRET is only for future signed payloads; sessions use hashed tokens.
     session_secret: str = DEFAULT_SESSION_SECRET
@@ -131,6 +131,7 @@ class Settings(BaseSettings):
     agent_max_task_chars: int = 4_000
     agent_max_active_per_user: int = 2
     agent_llm_retries: int = 2
+    contribution_role_parallelism: int = 2
 
     # Realtime WebSocket (Phase 6)
     ws_max_connections_per_user: int = 10

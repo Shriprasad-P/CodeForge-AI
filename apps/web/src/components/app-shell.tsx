@@ -7,6 +7,7 @@ const navigation = [
   { href: "/dashboard", label: "Overview" },
   { href: "/github", label: "Repositories" },
   { href: "/agent", label: "Coding agent" },
+  { href: "/contributions", label: "Contributions" },
   { href: "/executions", label: "Executions" },
 ];
 

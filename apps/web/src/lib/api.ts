@@ -301,12 +301,28 @@ export type AgentStatus = {
   model: string;
 };
 
+export type ContributionContext = {
+  repository: string;
+  issue_number: number;
+  base_branch: string;
+  base_sha: string;
+  workflow_version?: number;
+};
+
+export type ContributionWorkflow = {
+  phase: string;
+  roles: Record<string, { status: string; summary?: string }>;
+  reviewed_artifact_hash?: string;
+};
+
 export type AgentRun = {
   id: string;
   repository_connection_id: string;
   agent_session_id: string | null;
   status: string;
   task: string;
+  contribution?: ContributionContext | null;
+  contribution_workflow?: ContributionWorkflow | null;
   model_provider: string;
   model_name: string;
   max_steps: number;
@@ -418,3 +434,79 @@ export async function approveAgentRun(
 export async function rejectAgentRun(id: string): Promise<AgentRun> {
   return apiFetch<AgentRun>(`/api/agent-runs/${id}/reject`, { method: "POST" });
 }
+
+export type ContributionTarget = {
+  repository: string;
+  name: string;
+  focus: string;
+  agent_allowed: boolean;
+  policy: string;
+  guide_url: string;
+};
+
+export type ContributionIssue = {
+  repository: string;
+  number: number;
+  title: string;
+  url: string;
+  labels: string[];
+  score: number;
+  updated_at: string;
+  comments: number;
+};
+
+export type ContributionStart = {
+  repository: string;
+  issue_number: number;
+  repository_connection_id: string;
+  plan: string;
+  policy_reviewed: boolean;
+  maintainer_agreed: boolean;
+  duplicates_checked: boolean;
+  reproduction_verified: boolean;
+};
+
+export const fetchContributionTargets = () =>
+  apiFetch<ContributionTarget[]>("/api/contributions/targets");
+
+export const fetchContributionIssues = (repository: string) =>
+  apiFetch<ContributionIssue[]>(`/api/contributions/issues?${new URLSearchParams({ repository })}`);
+
+export const createContributionRun = (input: ContributionStart) =>
+  apiFetch<AgentRun>("/api/contributions/runs", { method: "POST", body: JSON.stringify(input) });
+
+export type ContributionWatch = {
+  id: string;
+  repository: string;
+  interval_hours: number;
+  issues: ContributionIssue[];
+  last_checked_at: string | null;
+  next_check_at: string;
+  last_error: string | null;
+};
+
+export type ContributionTrack = {
+  run_id: string;
+  repository: string;
+  number: number;
+  url: string;
+  state: "open" | "draft" | "closed" | "merged";
+  head_sha: string;
+  last_checked_at: string;
+  next_check_at: string | null;
+  last_error: string | null;
+};
+
+export const fetchContributionWatches = () => apiFetch<ContributionWatch[]>("/api/contributions/watches");
+export const saveContributionWatch = (input: { repository: string; interval_hours: number }) =>
+  apiFetch<ContributionWatch>("/api/contributions/watches", { method: "PUT", body: JSON.stringify(input) });
+export const removeContributionWatch = (id: string) =>
+  apiFetch<void>(`/api/contributions/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+export const fetchContributionTracks = () => apiFetch<ContributionTrack[]>("/api/contributions/tracks");
+export const attachContributionTrack = (input: { run_id: string; number: number }) =>
+  apiFetch<ContributionTrack>(`/api/contributions/runs/${encodeURIComponent(input.run_id)}/upstream`, {
+    method: "PUT", body: JSON.stringify({ number: input.number }),
+  });
+export const removeContributionTrack = (runId: string) =>
+  apiFetch<void>(`/api/contributions/runs/${encodeURIComponent(runId)}/upstream`, { method: "DELETE" });

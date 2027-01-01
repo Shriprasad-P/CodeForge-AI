@@ -21,6 +21,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import update
 
 from app.core.config import get_settings
+from app.services.contribution_workflow import review_gate_ok
 from app.core.logging import get_logger
 from app.core.observability import bind_observability, claim_ref, classify_error, clear_observability, metrics, persist_metric, safe_error
 from app.db.session import get_session_factory
@@ -218,6 +219,8 @@ async def process_publication(
                 raise RuntimeError("approved artifact validation binding is stale")
             if not isinstance(run.validation, dict) or run.validation.get("ok") is not True:
                 raise RuntimeError("approved artifact has no successful validation")
+            if not review_gate_ok(run.contribution, run.contribution_workflow, artifact_hash):
+                raise RuntimeError("independent contribution reviews are missing or stale")
             approved_manifest = run.publication_change_manifest
             branch = run.branch_name or _safe_branch(run.id)
             branch_update = update(AgentRun).where(AgentRun.id == run_id)

@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.agent_runs import router as agent_runs_router
 from app.api.agent_sessions import router as agent_sessions_router
 from app.api.auth import router as auth_router
+from app.api.contributions import router as contributions_router
 from app.api.executions import router as executions_router
 from app.api.github import router as github_router
 from app.api.health import router as health_router
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(github_router)
     app.include_router(executions_router)
     app.include_router(agent_runs_router)
+    app.include_router(contributions_router)
     app.include_router(ws_agent_router)
     return app
 

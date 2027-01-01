@@ -16,6 +16,12 @@ AgentDock (the GitHub repository is [CodeForge-AI](https://github.com/Shriprasad
 
 AgentDock is deliberately human-approved infrastructure, not an unattended autonomous coding bot.
 
+## Open-source contribution workspace
+
+Open **Contributions** after signing in to discover real issues in selected Hugging Face and OpenTelemetry projects, verify a connected personal fork, and start a reviewed contribution task with the existing sandbox and approval workflow. Transformers is discovery-only. Publication stays in your fork; upstream PRs and maintainer discussions are manual.
+
+See [the contribution guide](docs/contributions.md) for setup, project policies, and limitations.
+
 ## Architecture
 
 ```mermaid

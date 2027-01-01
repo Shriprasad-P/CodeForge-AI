@@ -33,11 +33,11 @@ def _headers(token: str, *, token_type: str = "Bearer") -> dict[str, str]:
 
 
 def raise_http_for_github(exc: GitHubAPIError) -> None:
-    if exc.status_code == 403 and exc.retry_after:
+    if exc.status_code == 429 or (exc.status_code == 403 and exc.retry_after):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="GitHub API rate limit exceeded. Try again later.",
-            headers={"Retry-After": exc.retry_after},
+            headers={"Retry-After": exc.retry_after or "3600"},
         ) from exc
     if exc.status_code == 404:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="GitHub resource not found") from exc
@@ -76,11 +76,13 @@ class GitHubClient:
             if owns:
                 await client.aclose()
 
-        if response.status_code == 403 and response.headers.get("x-ratelimit-remaining") == "0":
+        if response.status_code == 429 or (response.status_code == 403 and (
+            response.headers.get("x-ratelimit-remaining") == "0" or response.headers.get("retry-after")
+        )):
             raise GitHubAPIError(
                 "rate limited",
-                status_code=403,
-                retry_after=response.headers.get("retry-after") or response.headers.get("x-ratelimit-reset"),
+                status_code=response.status_code,
+                retry_after=response.headers.get("retry-after") or "3600",
             )
         if response.status_code >= 400:
             metrics.inc("github_request_failures_total")
@@ -91,6 +93,16 @@ class GitHubClient:
         if response.status_code == 204 or not expect_json:
             return None
         return response.json()
+
+    async def get_public(self, path: str, *, params: dict[str, Any] | None = None) -> Any:
+        """Read public GitHub data without using installation or user credentials."""
+        return await self._request(
+            "GET",
+            f"{get_settings().github_api_base_url}{path}",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT,
+                     "X-GitHub-Api-Version": "2022-11-28"},
+            params=params,
+        )
 
     async def exchange_oauth_code(self, code: str) -> str:
         require_github_configured()

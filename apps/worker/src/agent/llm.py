@@ -29,6 +29,8 @@ class LLMResponse:
 class LLMProvider(Protocol):
     async def complete(self, messages: list[dict[str, Any]]) -> LLMResponse: ...
 
+    async def advise(self, system: str, content: str) -> str: ...
+
 
 class FakeLLMProvider:
     """Deterministic scripted provider for CI / local without API keys."""
@@ -36,6 +38,9 @@ class FakeLLMProvider:
     def __init__(self, script: list[dict[str, Any]] | None = None) -> None:
         self._script = list(script or _default_fixture_script())
         self._i = 0
+
+    async def advise(self, system: str, content: str) -> str:
+        raise RuntimeError("Fake provider cannot perform independent contribution reviews")
 
     async def complete(self, messages: list[dict[str, Any]]) -> LLMResponse:
         if self._i >= len(self._script):
@@ -108,6 +113,24 @@ class OpenAILLMProvider:
         self._model = settings.llm_model
         self._retries = settings.agent_llm_retries
 
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
+
+    async def advise(self, system: str, content: str) -> str:
+        # No tools or credentials in the prompt; no assistant action is executed.
+        payload = {"model": self._model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}], "max_tokens": 600}
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(f"{self._base}/chat/completions", headers=self._headers(), json=payload)
+        if response.status_code >= 400:
+            raise RuntimeError("Specialist model request failed")
+        message = response.json()["choices"][0]["message"]
+        if message.get("tool_calls") or not isinstance(message.get("content"), str):
+            raise RuntimeError("Specialist returned an invalid response")
+        return message["content"]
+
     async def complete(self, messages: list[dict[str, Any]]) -> LLMResponse:
         payload = {
             "model": self._model,
@@ -115,7 +138,7 @@ class OpenAILLMProvider:
             "tools": TOOL_SCHEMAS,
             "tool_choice": "auto",
         }
-        headers = {"Authorization": f"Bearer {self._api_key}", "Content-Type": "application/json"}
+        headers = self._headers()
         last_exc: Exception | None = None
         for _ in range(self._retries + 1):
             try:
@@ -142,6 +165,15 @@ class OpenAILLMProvider:
         raise RuntimeError("LLM provider failed") from last_exc
 
 
+class OllamaLLMProvider(OpenAILLMProvider):
+    """Use Ollama's local OpenAI-compatible chat endpoint."""
+    def __init__(self) -> None:
+        super().__init__()
+        base = get_settings().ollama_base_url.rstrip("/")
+        self._base = base if base.endswith("/v1") else base + "/v1"
+        self._api_key = ""
+
+
 def get_llm_provider() -> LLMProvider:
     settings = get_settings()
     provider = settings.llm_provider.lower().strip()
@@ -149,4 +181,6 @@ def get_llm_provider() -> LLMProvider:
         return FakeLLMProvider()
     if provider == "openai":
         return OpenAILLMProvider()
+    if provider == "ollama":
+        return OllamaLLMProvider()
     raise RuntimeError(f"Unsupported LLM provider: {provider or 'unset'}")

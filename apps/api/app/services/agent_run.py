@@ -24,6 +24,7 @@ from app.models.agent_run import (
 from app.models.agent_session import AgentSession
 from app.models.github import GitHubInstallation, RepositoryConnection
 from app.models.user import User
+from app.services.contribution_workflow import new_workflow, requires_team, review_gate_ok
 from app.services.outbox import AGENT_RUN_REQUESTED, PUBLICATION_REQUESTED, add_outbox_event
 
 logger = get_logger(__name__)
@@ -64,6 +65,7 @@ async def create_agent_run(
     repository_connection_id: UUID,
     task: str,
     agent_session_id: UUID | None,
+    contribution: dict | None = None,
 ) -> AgentRun:
     settings = get_settings()
     if not settings.agent_configured:
@@ -95,6 +97,19 @@ async def create_agent_run(
         if session is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Agent session not found")
 
+    # Serialize account run creation, including the contribution duplicate check.
+    await db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    if contribution is not None:
+        duplicate = await db.scalar(select(AgentRun.id).where(
+            AgentRun.user_id == user.id,
+            AgentRun.contribution["repository"].astext == contribution["repository"],
+            AgentRun.contribution["issue_number"].astext == str(contribution["issue_number"]),
+            AgentRun.status.in_((*AGENT_ACTIVE, AgentRunStatus.awaiting_approval,
+                                AgentRunStatus.publishing, AgentRunStatus.succeeded)),
+        ).limit(1))
+        if duplicate is not None:
+            raise HTTPException(status_code=409, detail="A contribution run already exists for this issue")
+
     active = await db.scalar(
         select(func.count())
         .select_from(AgentRun)
@@ -112,6 +127,8 @@ async def create_agent_run(
         agent_session_id=agent_session_id,
         status=AgentRunStatus.queued,
         task=task,
+        contribution=contribution,
+        contribution_workflow=new_workflow() if requires_team(contribution) else None,
         model_provider=settings.llm_provider,
         model_name=settings.llm_model,
         max_steps=settings.agent_max_steps,
@@ -220,6 +237,8 @@ async def approve_agent_run(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Run is not awaiting approval")
     if run.cancel_requested:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Run cancellation is in progress")
+    if run.contribution and run.diff_truncated:
+        raise HTTPException(status_code=409, detail="Contribution diff is truncated; reduce the scope and create a new run")
     if run.approval_status != "pending" or run.publication_status != "pending":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Run approval is no longer available")
     artifact = bytes(run.publication_artifact) if run.publication_artifact is not None else None
@@ -249,6 +268,8 @@ async def approve_agent_run(
         or not hmac.compare_digest(run.validation_artifact_hash, persisted_hash)
     ):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Artifact validation is missing or stale")
+    if not review_gate_ok(run.contribution, run.contribution_workflow, persisted_hash):
+        raise HTTPException(status_code=409, detail="Independent contribution reviews are missing or stale")
     connection = await db.scalar(
         select(RepositoryConnection).where(
             RepositoryConnection.id == run.repository_connection_id,
