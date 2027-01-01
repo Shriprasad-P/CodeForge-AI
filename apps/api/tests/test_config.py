@@ -24,7 +24,11 @@ def test_env_files_include_cwd_dotenv() -> None:
     assert all(isinstance(path, str) for path in files)
 
 
-def test_development_defaults_remain_valid() -> None:
+def test_development_defaults_remain_valid(monkeypatch: pytest.MonkeyPatch) -> None:
+    # CI supplies APP_ENV and DATABASE_URL for database integration tests.
+    # Isolate this defaults-specific assertion from those environment values.
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     settings = Settings(_env_file=None)
     assert settings.app_env == "development"
     assert settings.database_url.endswith("@localhost:5433/agentdock")

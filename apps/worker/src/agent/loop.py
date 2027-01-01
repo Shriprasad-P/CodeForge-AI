@@ -511,6 +511,20 @@ async def process_agent_run(
                 )
                 await events.publish("agent.run.cancelled", {"status": "cancelled"})
                 return
+            if run.contribution and (
+                settings.sandbox_checkout_mode.strip().lower() != "github"
+                or settings.llm_provider.strip().lower() == "fake"
+                or not settings.sandbox_network_disabled
+                or run.contribution["base_sha"] != base_sha
+            ):
+                await finish_agent_run(
+                    db, run, status=AgentRunStatus.failed,
+                    error_type=AgentRunErrorType.repository_changed,
+                    error_message="Contribution checkout or configuration changed; re-verify the issue and fork.",
+                    delivery_claim=delivery_claim,
+                )
+                await events.publish("agent.run.failed", {"status": "failed", "error": "repository_changed"})
+                return
             await _set_agent_state(db, run.id, {"base_commit_sha": base_sha}, delivery_claim)
 
             await ensure_budget()

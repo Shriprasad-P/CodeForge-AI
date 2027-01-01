@@ -95,6 +95,7 @@ class AgentRun(Base, TimestampMixin):
         index=True,
     )
     task: Mapped[str] = mapped_column(Text, nullable=False)
+    contribution: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     model_provider: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     model_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     max_steps: Mapped[int] = mapped_column(Integer, nullable=False, default=20)

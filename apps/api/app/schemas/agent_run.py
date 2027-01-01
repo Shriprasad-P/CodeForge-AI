@@ -26,6 +26,7 @@ class AgentRunResponse(BaseModel):
     agent_session_id: UUID | None
     status: str
     task: str
+    contribution: dict | None = None
     model_provider: str
     model_name: str
     max_steps: int

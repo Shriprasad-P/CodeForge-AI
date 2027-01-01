@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     worker_readiness_required: bool = False
     worker_heartbeat_ttl_seconds: int = 30
     worker_heartbeat_interval_seconds: int = 10
-    expected_alembic_revision: str = "0010_normalize_unique_indexes"
+    expected_alembic_revision: str = "0011_contribution_context"
 
     # Auth (Phase 2) — SESSION_SECRET is only for future signed payloads; sessions use hashed tokens.
     session_secret: str = DEFAULT_SESSION_SECRET

@@ -301,12 +301,20 @@ export type AgentStatus = {
   model: string;
 };
 
+export type ContributionContext = {
+  repository: string;
+  issue_number: number;
+  base_branch: string;
+  base_sha: string;
+};
+
 export type AgentRun = {
   id: string;
   repository_connection_id: string;
   agent_session_id: string | null;
   status: string;
   task: string;
+  contribution?: ContributionContext | null;
   model_provider: string;
   model_name: string;
   max_steps: number;
@@ -418,3 +426,43 @@ export async function approveAgentRun(
 export async function rejectAgentRun(id: string): Promise<AgentRun> {
   return apiFetch<AgentRun>(`/api/agent-runs/${id}/reject`, { method: "POST" });
 }
+
+export type ContributionTarget = {
+  repository: string;
+  name: string;
+  focus: string;
+  agent_allowed: boolean;
+  policy: string;
+  guide_url: string;
+};
+
+export type ContributionIssue = {
+  repository: string;
+  number: number;
+  title: string;
+  url: string;
+  labels: string[];
+  score: number;
+  updated_at: string;
+  comments: number;
+};
+
+export type ContributionStart = {
+  repository: string;
+  issue_number: number;
+  repository_connection_id: string;
+  plan: string;
+  policy_reviewed: boolean;
+  maintainer_agreed: boolean;
+  duplicates_checked: boolean;
+  reproduction_verified: boolean;
+};
+
+export const fetchContributionTargets = () =>
+  apiFetch<ContributionTarget[]>("/api/contributions/targets");
+
+export const fetchContributionIssues = (repository: string) =>
+  apiFetch<ContributionIssue[]>(`/api/contributions/issues?${new URLSearchParams({ repository })}`);
+
+export const createContributionRun = (input: ContributionStart) =>
+  apiFetch<AgentRun>("/api/contributions/runs", { method: "POST", body: JSON.stringify(input) });

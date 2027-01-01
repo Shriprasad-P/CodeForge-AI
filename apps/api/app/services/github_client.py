@@ -92,6 +92,16 @@ class GitHubClient:
             return None
         return response.json()
 
+    async def get_public(self, path: str, *, params: dict[str, Any] | None = None) -> Any:
+        """Read public GitHub data without using installation or user credentials."""
+        return await self._request(
+            "GET",
+            f"{get_settings().github_api_base_url}{path}",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": USER_AGENT,
+                     "X-GitHub-Api-Version": "2022-11-28"},
+            params=params,
+        )
+
     async def exchange_oauth_code(self, code: str) -> str:
         require_github_configured()
         settings = get_settings()
